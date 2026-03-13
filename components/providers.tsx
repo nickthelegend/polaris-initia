@@ -1,17 +1,25 @@
 "use client"
 
-import { WalletWidgetProvider } from "@initia/react-wallet-widget"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { useState } from "react"
+import dynamic from "next/dynamic"
+import { ConvexClientProvider } from "./convex-client-provider"
+
+const InitiaWalletProvider = dynamic(
+  () => import("./initia-wallet-provider"),
+  { ssr: false }
+)
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient())
 
   return (
     <QueryClientProvider client={queryClient}>
-      <WalletWidgetProvider chainId="initiatestnet-1">
-        {children}
-      </WalletWidgetProvider>
+      <ConvexClientProvider>
+        <InitiaWalletProvider>
+          {children}
+        </InitiaWalletProvider>
+      </ConvexClientProvider>
     </QueryClientProvider>
   )
 }

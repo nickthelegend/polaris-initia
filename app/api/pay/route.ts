@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server"
-import { ConvexHttpClient } from "convex/browser";
+import { convex } from "@/lib/convex-client";
 import { api } from "@/convex/_generated/api";
 
-const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
-
 export async function POST(req: Request) {
+  if (!convex) {
+    return NextResponse.json({ error: "Convex URL not configured" }, { status: 500 });
+  }
   const body = await req.json().catch(() => ({}))
   const amount = Number(body?.amount ?? 0)
   const note = String(body?.note ?? "Execute Payment")
