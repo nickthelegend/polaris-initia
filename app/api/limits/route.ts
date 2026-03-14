@@ -33,7 +33,7 @@ export async function GET(req: Request) {
         limitIncrease: userData.limitIncrease,
       },
     });
-  } catch (e: any) {
+  } catch (err1: any) {
     console.error("Convex Limit Error:", e);
     return NextResponse.json({ error: "Failed to fetch limits" }, { status: 500 });
   }

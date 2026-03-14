@@ -1,6 +1,6 @@
 "use client"
 import { useState, useEffect } from "react"
-import { usePrivy, useWallets } from "@privy-io/react-auth"
+import { useAddress } from "@initia/react-wallet-widget"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { CONTRACTS, NETWORKS } from "@/lib/contracts"
@@ -14,8 +14,7 @@ import { useQuery, useMutation } from "convex/react"
 import { api } from "@/convex/_generated/api"
 
 export default function FaucetPage() {
-    const { authenticated } = usePrivy()
-    const { wallets } = useWallets()
+    const address = useAddress()
     const { getTokenBalance } = usePolaris()
     const [network, setNetwork] = useState<string>("SEPOLIA")
     const [token, setToken] = useState<string>("USDC")
@@ -38,11 +37,10 @@ export default function FaucetPage() {
         BNB: { ledgerId: "binance_smart_chain", color: "yellow", name: "Binance Coin" }
     };
 
-    const wallet = wallets[0]
 
     // Convex Data
     const dbBalances = useQuery(api.merchants.getUserBalances,
-        wallet?.address ? { userAddress: wallet.address, network } : "skip"
+        address ? { userAddress: address, network } : "skip"
     );
     const updateDbBalance = useMutation(api.merchants.updateBalance);
 
@@ -58,7 +56,7 @@ export default function FaucetPage() {
     }, [dbBalances]);
 
     const fetchBalances = async () => {
-        if (!wallet || !authenticated) return;
+        if (!address) return;
         setLoadingBalances(true);
         try {
             const netId = (NETWORKS as any)[network]?.id;
@@ -74,7 +72,7 @@ export default function FaucetPage() {
 
                             // 1. Update DB (Convex will then update dbBalances query)
                             await updateDbBalance({
-                                userAddress: wallet.address,
+                                userAddress: address,
                                 network: network,
                                 symbol: symbol,
                                 balance: balanceNum
@@ -85,14 +83,14 @@ export default function FaucetPage() {
                                 ...prev,
                                 [symbol]: balanceNum.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
                             }));
-                        } catch (e) {
-                            console.warn(`Failed to fetch ${symbol} balance`, e);
+                        } catch (innerErr) {
+                            console.warn(`Failed to fetch ${symbol} balance`, innerErr);
                         }
                     }
                 }));
             }
-        } catch (e) {
-            console.error("Failed to fetch balances:", e);
+        } catch (outerErr) {
+            console.error("Failed to fetch balances:", outerErr);
         } finally {
             setLoadingBalances(false);
         }
@@ -100,10 +98,10 @@ export default function FaucetPage() {
 
     useEffect(() => {
         fetchBalances();
-    }, [network, authenticated, wallet]);
+    }, [network, address]);
 
     const handleMint = async () => {
-        if (!wallet) return
+        if (!address) return
         setStatus("loading")
         setErrorMsg("")
         setTxHash("")
@@ -115,7 +113,7 @@ export default function FaucetPage() {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    address: wallet.address,
+                    address: address,
                     token: token,
                     network: network,
                     amount: amount
@@ -134,11 +132,11 @@ export default function FaucetPage() {
 
             // Refresh balances after a short delay
             setTimeout(fetchBalances, 3000);
-        } catch (e: any) {
-            console.error(e)
+        } catch (mintErr: any) {
+            console.error(mintErr)
             setStatus("error")
-            setErrorMsg(e.message || "Failed to mint")
-            toast.error(e.message || "Minting failed", { toastId: 'minting' });
+            setErrorMsg(mintErr.message || "Failed to mint")
+            toast.error(mintErr.message || "Minting failed", { toastId: 'minting' });
         }
     }
 
@@ -232,7 +230,7 @@ export default function FaucetPage() {
                                     <Button
                                         className="w-full h-14 bg-primary hover:bg-primary/90 text-primary-foreground font-black text-xs uppercase tracking-[0.2em] shadow-lg shadow-primary/20 active:scale-[0.98] transition-all disabled:opacity-50"
                                         onClick={handleMint}
-                                        disabled={!authenticated || status === "loading"}
+                                        disabled={!address || status === "loading"}
                                     >
                                         {status === "loading" ? (
                                             <div className="flex items-center gap-2">
@@ -335,7 +333,7 @@ export default function FaucetPage() {
                                     </div>
                                     <div className="flex flex-col gap-1 text-right">
                                         <span className="text-[9px] text-white/40 uppercase font-bold tracking-widest">Auth_Provider</span>
-                                        <span className="text-[10px] text-white/60 font-bold">PRIVY_INTERNAL</span>
+                                        <span className="text-[10px] text-white/60 font-bold">INITIA_WIDGET</span>
                                     </div>
                                 </div>
 

@@ -46,8 +46,8 @@ export async function POST(req: Request) {
                 morphoCollateral = parseFloat(data.sumSupplyAssetsUsd) || 0;
                 morphoDebt = parseFloat(data.sumBorrowAssetsUsd) || 0;
             }
-        } catch (e) {
-            console.warn("Failed to fetch Morpho data", e);
+        } catch (err1: any) {
+            console.warn("Failed to fetch Morpho data", err1);
         }
 
         // 2. Fetch from Aave (Mocked for now, in prod use Subgraphs)

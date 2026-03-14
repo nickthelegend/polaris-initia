@@ -28,7 +28,7 @@ export function BridgeStatus({ address }: BridgeStatusProps) {
             } else {
                 toast.error(data.error || "Sync failed");
             }
-        } catch (e) {
+        } catch (err1: any) {
             toast.error("Sync request failed");
         } finally {
             setSyncing(null);

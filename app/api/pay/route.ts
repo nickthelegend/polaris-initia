@@ -24,7 +24,7 @@ export async function POST(req: Request) {
       status: 'verified',
       txHash: txId
     })
-  } catch (e) {
+  } catch (err1: any) {
     console.error("Failed to log transaction", e)
   }
 

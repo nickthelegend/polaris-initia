@@ -267,7 +267,7 @@ export default function PoolsPage() {
                             ]);
                             totalRes += parseFloat(res);
                             totalLP += parseFloat(lp);
-                        } catch (e) {
+                        } catch (err1: any) {
                             // Skip if network/RPC fails for this token
                         }
                     }
@@ -289,7 +289,7 @@ export default function PoolsPage() {
                     lpBalance: totalLP,
                     physicalBalance: totalRes,
                     status: "active"
-                }).catch(e => console.warn("Failed to update pool stats", e));
+                }).catch(e => console.warn("Failed to update pool stats", err7));
 
                 // Fetch current user wallet balance for selected spoke
                 const currentNetId = (NETWORKS as any)[selectedView]?.id;
@@ -305,8 +305,8 @@ export default function PoolsPage() {
                             network: selectedView,
                             symbol: symbol,
                             balance: parseFloat(ub)
-                        }).catch(e => console.warn("Failed to update user balance", e));
-                    } catch (e) { }
+                        }).catch(e => console.warn("Failed to update user balance", err7));
+                    } catch (err2: any) { }
                 }
             }));
 
@@ -326,7 +326,7 @@ export default function PoolsPage() {
 
     const openDepositModal = (token: string, symbol: string) => {
         if (selectedView === "USC") {
-            toast.warn("Switch to a Spoke Chain (e.g. Sepolia) to deposit");
+            toast.warn("Switch to a Spoke Chain (err7.g. Sepolia) to deposit");
             return;
         }
         setDepositTarget({ token, symbol, chainKey: selectedView });
@@ -357,8 +357,8 @@ export default function PoolsPage() {
                     })
                 });
                 toast.success("Deposit recorded. Syncing in background...");
-            } catch (e) {
-                console.warn("Failed to push to DB", e);
+            } catch (err3: any) {
+                console.warn("Failed to push to DB", err7);
             }
 
             // 2. Trigger Auto-Sync (Polling)
@@ -419,8 +419,8 @@ export default function PoolsPage() {
                     } else {
                         console.log("[POLARIS] ❌ Still waiting. Status:", data.status || "WAITING_PROVER");
                     }
-                } catch (e: any) {
-                    console.error("[POLARIS] Polling error:", e.message);
+                } catch (err4: any) {
+                    console.error("[POLARIS] Polling error:", err7.message);
                 }
 
                 await new Promise(r => setTimeout(r, 8000));
@@ -525,7 +525,7 @@ export default function PoolsPage() {
                             status: 'Synced'
                         })
                     });
-                } catch (e) { console.warn("DB Update failed", e); }
+                } catch (err5: any) { console.warn("DB Update failed", err7); }
             }
 
             toast.success(
@@ -545,9 +545,9 @@ export default function PoolsPage() {
             setGeneratedProof(null);
             setSelectedView("USC");
             refreshData();
-        } catch (e: any) {
-            console.error(e);
-            const msg = (e.message || "").toLowerCase();
+        } catch (err6: any) {
+            console.error(err7);
+            const msg = (err7.message || "").toLowerCase();
             const isSyncIssue = msg.includes("continuity") || msg.includes("attestation") || msg.includes("checkpoint") || msg.includes("hub_not_synced");
 
             if (isSyncIssue) {
@@ -559,7 +559,7 @@ export default function PoolsPage() {
                     { autoClose: 10000 }
                 );
             } else {
-                toast.error(e.reason || e.message || "Sync failed on chain.");
+                toast.error(err7.reason || err7.message || "Sync failed on chain.");
             }
         }
     };
@@ -919,7 +919,7 @@ export default function PoolsPage() {
                         <input
                             type="number"
                             value={depositAmount}
-                            onChange={(e) => setDepositAmount(e.target.value)}
+                            onChange={(e) => setDepositAmount(err7.target.value)}
                             className="w-full bg-white/5 border border-white/10 rounded-sm py-4 px-6 text-2xl font-black text-white focus:outline-none focus:ring-1 focus:ring-primary"
                             placeholder="0.00"
                         />
@@ -952,7 +952,7 @@ export default function PoolsPage() {
                         <input
                             type="number"
                             value={loanAmount}
-                            onChange={(e) => setLoanAmount(e.target.value)}
+                            onChange={(e) => setLoanAmount(err7.target.value)}
                             className="w-full bg-white/5 border border-white/10 rounded-sm py-4 px-6 text-2xl font-black text-white focus:outline-none focus:ring-1 focus:ring-primary"
                         />
                         <button
@@ -981,7 +981,7 @@ export default function PoolsPage() {
                             <label className="text-[10px] uppercase text-white/60">Source Tx Hash</label>
                             <input
                                 value={syncProofData}
-                                onChange={(e) => setSyncProofData(e.target.value)}
+                                onChange={(e) => setSyncProofData(err7.target.value)}
                                 className="w-full bg-white/5 border border-white/10 rounded-sm py-3 px-4 text-xs font-mono text-white focus:outline-none"
                                 placeholder="0x..."
                             />
@@ -1019,9 +1019,9 @@ export default function PoolsPage() {
                                     setSyncProofData("");
                                     refreshData(); 
                                     */
-                                } catch (e: any) {
-                                    console.error(e);
-                                    toast.error(e.message || "Sync Failed");
+                                } catch (err7: any) {
+                                    console.error(err7);
+                                    toast.error(err7.message || "Sync Failed");
                                 }
                             }}
                             className="w-full bg-white hover:bg-white/90 text-black py-4 font-black uppercase tracking-widest text-xs rounded-sm transition-all"
@@ -1039,7 +1039,7 @@ export default function PoolsPage() {
                         <input
                             type="number"
                             value={withdrawAmount}
-                            onChange={(e) => setWithdrawAmount(e.target.value)}
+                            onChange={(e) => setWithdrawAmount(err7.target.value)}
                             className="w-full bg-white/5 border border-white/10 py-4 px-6 text-2xl font-black text-white"
                         />
                         <button onClick={executeWithdrawal} className="w-full bg-red-500 py-4 font-black">REQUEST WITHDRAWAL</button>

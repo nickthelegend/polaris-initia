@@ -60,8 +60,8 @@ export async function generateProofFor(
             console.timeEnd(`proof-gen-${txHash}`);
             throw error;
         }
-    } catch (e: any) {
-        console.error(`[PROVER] Outer fail: ${e.message}`);
+    } catch (err1: any) {
+        console.error(`[PROVER] Outer fail: ${err1.message}`);
         console.timeEnd(`proof-gen-${txHash}`);
         throw e;
     }

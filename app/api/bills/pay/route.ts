@@ -27,7 +27,7 @@ export async function POST(req: Request) {
             message: "Settlement confirmed",
             bill
         });
-    } catch (e: any) {
+    } catch (err1: any) {
         console.error("Payment settlement error:", e);
         return NextResponse.json({ error: "Failed to finalize payment" }, { status: 500 });
     }

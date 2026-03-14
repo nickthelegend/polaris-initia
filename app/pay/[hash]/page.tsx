@@ -4,7 +4,7 @@ import { useState, useEffect } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { ethers } from "ethers"
 import { usePolaris } from "@/hooks/use-polaris"
-import { usePrivy, useWallets } from "@privy-io/react-auth"
+import { useWallet } from "@initia/react-wallet-widget"
 import { ShieldCheck, Zap, AlertCircle, CheckCircle2, Loader2, ArrowLeft } from "lucide-react"
 import { toast } from "react-toastify"
 import Link from "next/link"
@@ -22,8 +22,7 @@ export default function CheckoutPage() {
         payWithCredit,
         loading: polarisLoading
     } = usePolaris()
-    const { login } = usePrivy()
-    const { wallets } = useWallets()
+    const { onboard, ethereum } = useWallet()
 
     const [bill, setBill] = useState<any>(null)
     const [fetching, setFetching] = useState(true)
@@ -50,8 +49,8 @@ export default function CheckoutPage() {
             const data = await res.json()
             if (data.error) throw new Error(data.error)
             setBill(data)
-        } catch (e: any) {
-            toast.error(e.message || "Failed to load bill")
+        } catch (fetchErr: any) {
+            toast.error(fetchErr.message || "Failed to load bill")
         } finally {
             setFetching(false)
         }
@@ -78,9 +77,8 @@ export default function CheckoutPage() {
         try {
             const { config } = getMasterConfig() as any;
             const usdcAddress = config.USDC;
-            const wallet = wallets[0];
 
-            if (!wallet) throw new Error("Wallet not available for signing");
+            if (!ethereum) throw new Error("Wallet not available for signing");
 
             // 1. CREDIT_AUTHORIZATION (BNPL)
             // This records the debt on the Hub
@@ -90,7 +88,7 @@ export default function CheckoutPage() {
 
             // 2. PROTOCOL_SETTLEMENT (Simulating payout from Pool to User)
             // On testnet, we mint the borrowed funds to the user so they can pay the escrow
-            const provider = new ethers.BrowserProvider(await wallet.getEthereumProvider());
+            const provider = new ethers.BrowserProvider(ethereum as any);
             const signer = await provider.getSigner();
             const usdc = new ethers.Contract(usdcAddress, ABIS.MockERC20, signer);
 
@@ -111,7 +109,8 @@ export default function CheckoutPage() {
                 await approveTx.wait();
 
                 // Call settlePayment
-                const escrow = new ethers.Contract(bill.merchant.escrow_contract, ABIS.PolarisMerchantEscrow.abi || ABIS.PolarisMerchantEscrow, signer);
+                const escrowAbi = (ABIS.PolarisMerchantEscrow as any).abi || ABIS.PolarisMerchantEscrow;
+                const escrow = new ethers.Contract(bill.merchant.escrow_contract, escrowAbi, signer);
                 const settleTx = await escrow.settlePayment(
                     amountWei,
                     bill.hash.slice(0, 10),
@@ -146,9 +145,9 @@ export default function CheckoutPage() {
             } else {
                 throw new Error(result.error || "Platform sync failed")
             }
-        } catch (e: any) {
-            console.error(e)
-            toast.error(e.message || "Payment sequence failed")
+        } catch (payErr: any) {
+            console.error(payErr)
+            toast.error(payErr.message || "Payment sequence failed")
         } finally {
             setPaying(false)
         }
@@ -276,7 +275,7 @@ export default function CheckoutPage() {
                     <div className="flex flex-col gap-4">
                         <div className="flex flex-col gap-2">
                             <button
-                                onClick={authenticated ? handlePayment : login}
+                                onClick={authenticated ? handlePayment : onboard}
                                 disabled={paying || bill.status === 'paid'}
                                 className={`w-full py-4 rounded font-black text-xs uppercase tracking-[0.2em] transition-all flex items-center justify-center gap-2 ${paying || bill.status === 'paid' ? 'bg-zinc-800 text-white/20 cursor-not-allowed' : 'bg-primary text-black hover:scale-[1.02] shadow-[0_0_20px_-5px_rgba(var(--primary),0.5)]'
                                     }`}

@@ -38,9 +38,9 @@ export async function POST(req: NextRequest) {
 
         console.log(`[Convex] Saved deposit pending proof: ${txHash}`);
         return NextResponse.json({ success: true, message: "Deposit queued" });
-    } catch (e: any) {
+    } catch (err1: any) {
         console.error("DB Error:", e);
-        return NextResponse.json({ error: e.message }, { status: 500 });
+        return NextResponse.json({ error: err1.message }, { status: 500 });
     }
 }
 

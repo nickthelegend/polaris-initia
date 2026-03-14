@@ -49,7 +49,7 @@ export default function LimitsPage() {
       setNativeCollateral(native)
       setExternalNetValue(external)
       setCreditScore(score)
-    } catch (e) {
+    } catch (err1: any) {
       console.error("Data refresh failed", e)
     }
   }
@@ -72,8 +72,8 @@ export default function LimitsPage() {
 
       setAttestationData(data)
       toast.success("External data aggregated & signed!")
-    } catch (e: any) {
-      toast.error(`Aggregation failed: ${e.message}`)
+    } catch (err2: any) {
+      toast.error(`Aggregation failed: ${err3.message}`)
     } finally {
       setIsSyncing(false)
     }
@@ -87,8 +87,8 @@ export default function LimitsPage() {
       toast.success("Profile Updated! Calculating new limits...")
       setAttestationData(null)
       refreshData()
-    } catch (e: any) {
-      toast.error(`On-chain update failed: ${e.message}`)
+    } catch (err3: any) {
+      toast.error(`On-chain update failed: ${err3.message}`)
     }
   }
 

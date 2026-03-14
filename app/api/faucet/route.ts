@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
         let decimals = 18;
         try {
             decimals = await tokenContract.decimals();
-        } catch (e) {
+        } catch (err1: any) {
             console.warn(`Could not fetch decimals for ${token}, defaulting to 18`);
         }
 

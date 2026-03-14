@@ -1,12 +1,11 @@
 import { useState, useCallback, useEffect } from 'react';
 import { ethers, BrowserProvider, JsonRpcProvider, Contract, parseUnits, formatUnits } from 'ethers';
-import { usePrivy, useWallets } from '@privy-io/react-auth';
+import { useWallet, useAddress } from '@initia/react-wallet-widget';
 import { CONTRACTS, ABIS, NETWORKS } from '@/lib/contracts';
 
 export function usePolaris() {
-    const { authenticated } = usePrivy();
-    const { wallets } = useWallets();
-    const wallet = wallets[0];
+    const address = useAddress();
+    const { ethereum } = useWallet();
 
     const [loading, setLoading] = useState(false);
     const [txHash, setTxHash] = useState<string | null>(null);
@@ -21,15 +20,8 @@ export function usePolaris() {
     }, []);
 
     const getMasterConfig = useCallback(() => {
-        const chainIdStr = wallet?.chainId?.toString() || '';
-        const isLocal = chainIdStr.includes('1337') || chainIdStr === '0x539' || chainIdStr === '539';
-
-        console.log(`[POLARIS_DEBUG] Chain: ${chainIdStr}, isLocal: ${isLocal}`);
-
-        return isLocal
-            ? { config: CONTRACTS.SPOKES.GANACHE, id: NETWORKS.GANACHE.id }
-            : { config: CONTRACTS.MASTER, id: NETWORKS.USC.id };
-    }, [wallet?.chainId]);
+        return { config: CONTRACTS.MASTER, id: NETWORKS.USC.id };
+    }, []);
 
     const getContract = useCallback(async (address: string, abi: any, networkId: number, useSigner = true) => {
         const net = Object.values(NETWORKS).find(n => n.id === networkId);
@@ -38,23 +30,38 @@ export function usePolaris() {
         const actualAbi = abi.abi || abi;
 
         if (useSigner) {
-            if (!wallet) throw new Error("Wallet not connected");
+            if (!ethereum) throw new Error("Wallet not connected");
 
-            const chainIdPart = wallet.chainId.includes(':') ? wallet.chainId.split(':')[1] : wallet.chainId;
-            const currentChainId = parseInt(chainIdPart);
-
-            if (currentChainId !== networkId) {
-                console.log(`[POLARIS] Switching from ${currentChainId} to ${networkId}...`);
-                await wallet.switchChain(networkId);
+            const hexChainId = '0x' + networkId.toString(16);
+            try {
+                // Try switching chain
+                await (ethereum as any).request?.({
+                    method: 'wallet_switchEthereumChain',
+                    params: [{ chainId: hexChainId }],
+                });
+            } catch (error: any) {
+                if (error.code === 4902) {
+                    await (ethereum as any).request?.({
+                        method: 'wallet_addEthereumChain',
+                        params: [{
+                            chainId: hexChainId,
+                            chainName: net.name,
+                            rpcUrls: [net.rpc],
+                            nativeCurrency: { name: 'EVM Symbol', symbol: 'ETH', decimals: 18 },
+                            blockExplorerUrls: [net.explorer || 'https://etherscan.io']
+                        }],
+                    });
+                }
             }
-            const provider = new BrowserProvider(await wallet.getEthereumProvider());
+
+            const provider = new BrowserProvider(ethereum as any);
             const signer = await provider.getSigner();
             return new Contract(address, actualAbi, signer);
         } else {
             const provider = new JsonRpcProvider(net.rpc);
             return new Contract(address, actualAbi, provider);
         }
-    }, [wallet]);
+    }, [ethereum]);
 
     const depositLiquidity = useCallback(async (tokenAddress: string, amount: string, networkId: number) => {
         setLoading(true);
@@ -67,14 +74,14 @@ export function usePolaris() {
             try {
                 const d = await token.decimals();
                 decimals = Number(d);
-            } catch (e) {
+            } catch (err101: any) {
                 console.warn("Could not fetch decimals, defaulting to 18");
             }
 
             const amountWei = parseUnits(amount, decimals);
 
-            if (wallet?.address) {
-                const balance = await token.balanceOf(wallet.address);
+            if (address) {
+                const balance = await token.balanceOf(address);
                 if (balance < amountWei) {
                     const isTestnet = networkId === NETWORKS.SEPOLIA.id ||
                         networkId === NETWORKS.FUJI.id ||
@@ -85,7 +92,7 @@ export function usePolaris() {
                         console.log(`[POLARIS] Insufficient balance(${formatUnits(balance, decimals)}).Auto - minting...`);
                         try {
                             const mintAmount = amountWei * BigInt(10);
-                            const mintTx = await token.mint(wallet.address, mintAmount);
+                            const mintTx = await token.mint(address, mintAmount);
                             await mintTx.wait();
                             console.log("[POLARIS] Auto-mint successful.");
                         } catch (mintErr) {
@@ -114,7 +121,7 @@ export function usePolaris() {
         } finally {
             setLoading(false);
         }
-    }, [getSpokeConfig, getContract, wallet?.address]);
+    }, [getSpokeConfig, getContract, address]);
 
     const addLiquidityFromProof = useCallback(async (proof: {
         chainKey: any;
@@ -212,7 +219,7 @@ export function usePolaris() {
 
             const token = await getContract(tokenAddress, ABIS.MockERC20, id, false);
             let decimals = 18;
-            try { decimals = Number(await token.decimals()); } catch (e) { }
+            try { decimals = Number(await token.decimals()); } catch (err102: any) { }
 
             return formatUnits(liquidity, decimals);
         } catch (error) {
@@ -223,50 +230,50 @@ export function usePolaris() {
 
     const getTokenBalance = useCallback(async (tokenAddress: string, networkId: number) => {
         try {
-            if (!wallet?.address) return "0";
+            if (!address) return "0";
             const token = await getContract(tokenAddress, ABIS.MockERC20, networkId, false);
-            const balance = await token.balanceOf(wallet.address);
+            const balance = await token.balanceOf(address);
 
             let decimals = 18;
-            try { decimals = Number(await token.decimals()); } catch (e) { }
+            try { decimals = Number(await token.decimals()); } catch (err103: any) { }
 
             return formatUnits(balance, decimals);
         } catch (error) {
             console.error("Fetch balance failed:", error);
             return "0";
         }
-    }, [wallet?.address, getContract]);
+    }, [address, getContract]);
 
     const getLPBalance = useCallback(async (tokenAddress: string) => {
         try {
-            if (!wallet?.address) return "0";
+            if (!address) return "0";
             const { config, id } = getMasterConfig();
             const poolManager = await getContract(config.POOL_MANAGER, ABIS.PoolManager, id, false);
-            const balance = await poolManager.getAssetBalance(wallet.address, tokenAddress);
+            const balance = await poolManager.getAssetBalance(address, tokenAddress);
 
             const token = await getContract(tokenAddress, ABIS.MockERC20, id, false);
             let decimals = 18;
-            try { decimals = Number(await token.decimals()); } catch (e) { }
+            try { decimals = Number(await token.decimals()); } catch (err104: any) { }
 
             return formatUnits(balance, decimals);
         } catch (error) {
             console.error("Fetch LP balance failed:", error);
             return "0";
         }
-    }, [wallet?.address, getMasterConfig, getContract]);
+    }, [address, getMasterConfig, getContract]);
 
     const getUserTotalCollateral = useCallback(async () => {
         try {
-            if (!wallet?.address) return "0";
+            if (!address) return "0";
             const { config, id } = getMasterConfig();
             const poolManager = await getContract(config.POOL_MANAGER, ABIS.PoolManager, id, false);
-            const total = await poolManager.getUserTotalCollateral(wallet.address);
+            const total = await poolManager.getUserTotalCollateral(address);
             return formatUnits(total, 18);
         } catch (error) {
             console.error("Fetch total collateral failed:", error);
             return "0";
         }
-    }, [wallet?.address, getMasterConfig, getContract]);
+    }, [address, getMasterConfig, getContract]);
 
     const getTotalTVL = useCallback(async () => {
         try {
@@ -285,12 +292,12 @@ export function usePolaris() {
 
                     const token = await getContract(tokenAddr, ABIS.MockERC20, id, false);
                     let decimals = 18;
-                    try { decimals = Number(await token.decimals()); } catch (e) { }
+                    try { decimals = Number(await token.decimals()); } catch (err105: any) { }
 
                     const formatted = parseFloat(formatUnits(liquidity, decimals));
                     totalUSD += formatted;
                     i++;
-                } catch (e) {
+                } catch (err106: any) {
                     break;
                 }
             }
@@ -308,7 +315,7 @@ export function usePolaris() {
             const balance = await token.balanceOf(config.LIQUIDITY_VAULT);
 
             let decimals = 18;
-            try { decimals = Number(await token.decimals()); } catch (e) { }
+            try { decimals = Number(await token.decimals()); } catch (err107: any) { }
 
             return formatUnits(balance, decimals);
         } catch (error) {
@@ -319,28 +326,28 @@ export function usePolaris() {
 
     const getScore = useCallback(async () => {
         try {
-            if (!wallet?.address) return "0";
+            if (!address) return "0";
             const { config, id } = getMasterConfig();
             const scoreManager = await getContract(config.SCORE_MANAGER, ABIS.ScoreManager, id, false);
-            const score = await scoreManager.getScore(wallet.address);
+            const score = await scoreManager.getScore(address);
             const scoreNum = Number(score);
             return scoreNum === 0 ? "300" : scoreNum.toString();
         } catch (error) {
             console.error("Fetch score failed:", error);
             return "300";
         }
-    }, [wallet?.address, getMasterConfig, getContract]);
+    }, [address, getMasterConfig, getContract]);
 
     const getCreditLimit = useCallback(async () => {
         try {
-            if (!wallet?.address) return "0";
+            if (!address) return "0";
             const { config, id } = getMasterConfig();
 
             const scoreManager = await getContract(config.SCORE_MANAGER, ABIS.ScoreManager, id, false);
-            const totalLimit = await scoreManager.getCreditLimit(wallet.address);
+            const totalLimit = await scoreManager.getCreditLimit(address);
 
             const loanEngine = await getContract(config.LOAN_ENGINE, ABIS.LoanEngine, id, false);
-            const activeDebt = await loanEngine.userActiveDebt(wallet.address);
+            const activeDebt = await loanEngine.userActiveDebt(address);
 
             const available = totalLimit > activeDebt ? totalLimit - activeDebt : BigInt(0);
             const limitVal = parseFloat(formatUnits(available, 18));
@@ -355,7 +362,7 @@ export function usePolaris() {
             console.error("Fetch credit limit failed:", error);
             return "0";
         }
-    }, [wallet?.address, getMasterConfig, getContract, getUserTotalCollateral]);
+    }, [address, getMasterConfig, getContract, getUserTotalCollateral]);
 
     const createLoan = useCallback(async (amount: string, tokenAddress: string) => {
         setLoading(true);
@@ -365,11 +372,11 @@ export function usePolaris() {
 
             const token = await getContract(tokenAddress, ABIS.MockERC20, id, false);
             let decimals = 18;
-            try { decimals = Number(await token.decimals()); } catch (e) { }
+            try { decimals = Number(await token.decimals()); } catch (err108: any) { }
 
             const amountWei = parseUnits(amount, decimals);
 
-            const tx = await loanEngine.createLoan(wallet?.address, amountWei, tokenAddress, { gasLimit: 5000000 });
+            const tx = await loanEngine.createLoan(address, amountWei, tokenAddress, { gasLimit: 5000000 });
             const receipt = await tx.wait();
             setTxHash(receipt.hash);
             return receipt;
@@ -379,7 +386,7 @@ export function usePolaris() {
         } finally {
             setLoading(false);
         }
-    }, [getMasterConfig, getContract, wallet?.address]);
+    }, [getMasterConfig, getContract, address]);
 
     const repayLoan = useCallback(async (loanId: number, amount: string) => {
         setLoading(true);
@@ -392,7 +399,7 @@ export function usePolaris() {
 
             const token = await getContract(tokenAddress, ABIS.MockERC20, id, false);
             let decimals = 18;
-            try { decimals = Number(await token.decimals()); } catch (e) { }
+            try { decimals = Number(await token.decimals()); } catch (err109: any) { }
 
             const amountWei = parseUnits(amount, decimals);
 
@@ -410,7 +417,7 @@ export function usePolaris() {
 
     const getLoans = useCallback(async () => {
         try {
-            if (!wallet?.address) return [];
+            if (!address) return [];
             const { config, id } = getMasterConfig();
             const loanEngine = await getContract(config.LOAN_ENGINE, ABIS.LoanEngine, id, false);
             const count = await loanEngine.loanCount();
@@ -418,7 +425,7 @@ export function usePolaris() {
 
             for (let i = 0; i < count; i++) {
                 const loan = await loanEngine.loans(i);
-                if (loan.borrower.toLowerCase() === wallet.address.toLowerCase()) {
+                if (loan.borrower.toLowerCase() === address.toLowerCase()) {
                     loans.push({
                         id: i,
                         principal: formatUnits(loan.principal, 18),
@@ -436,7 +443,7 @@ export function usePolaris() {
             console.error("Fetch loans failed:", error);
             return [];
         }
-    }, [wallet?.address, getMasterConfig, getContract]);
+    }, [address, getMasterConfig, getContract]);
 
     const requestWithdrawal = useCallback(async (tokenAddress: string, amount: string, destChainId: number) => {
         setLoading(true);
@@ -465,7 +472,7 @@ export function usePolaris() {
 
             const token = await getContract(tokenAddress, ABIS.MockERC20, id, false);
             let decimals = 18;
-            try { decimals = Number(await token.decimals()); } catch (e) { }
+            try { decimals = Number(await token.decimals()); } catch (err110: any) { }
 
             const amountWei = parseUnits(amount, decimals);
 
@@ -491,14 +498,14 @@ export function usePolaris() {
             try {
                 const d = await token.decimals();
                 decimals = Number(d);
-            } catch (e) {
+            } catch (err111: any) {
                 console.warn("Could not fetch decimals, defaulting to 18");
             }
 
             const amountWei = parseUnits(amount, decimals);
 
             console.log(`[POLARIS] Minting tokens on chain ${networkId}...`);
-            const tx = await token.mint(wallet?.address, amountWei);
+            const tx = await token.mint(address, amountWei);
             const receipt = await tx.wait();
             return receipt;
         } catch (error) {
@@ -507,7 +514,7 @@ export function usePolaris() {
         } finally {
             setLoading(false);
         }
-    }, [getContract, wallet?.address]);
+    }, [getContract, address]);
 
     const getAPY = useCallback(async () => {
         try {
@@ -519,7 +526,7 @@ export function usePolaris() {
             const baseRateNum = Number(rate) / 100; // e.g. 10.00
             const feeFactor = (10000 - Number(fee)) / 10000;
             return (baseRateNum * feeFactor).toFixed(2);
-        } catch (e) {
+        } catch (err112: any) {
             return "8.00";
         }
     }, [getMasterConfig, getContract]);
@@ -537,7 +544,7 @@ export function usePolaris() {
 
             console.log("[POLARIS] Updating Credit Profile on Hub...");
             const tx = await oracle.updateProfile(
-                wallet?.address,
+                address,
                 attestation.collateral,
                 attestation.debt,
                 attestation.timestamp,
@@ -551,21 +558,21 @@ export function usePolaris() {
         } finally {
             setLoading(false);
         }
-    }, [getMasterConfig, getContract, wallet?.address]);
+    }, [getMasterConfig, getContract, address]);
 
     const getExternalNetValue = useCallback(async () => {
         try {
-            if (!wallet?.address) return "0";
+            if (!address) return "0";
             const { config, id } = getMasterConfig();
             const oracle = await getContract((config as any).CREDIT_ORACLE, ABIS.CreditOracle, id, false);
-            const value = await oracle.getExternalNetValue(wallet.address);
+            const value = await oracle.getExternalNetValue(address);
             return formatUnits(value, 18);
         } catch (error: any) {
             if (error.code === 'BAD_DATA') return "0";
             console.error("Fetch external net value failed:", error);
             return "0";
         }
-    }, [wallet?.address, getMasterConfig, getContract]);
+    }, [address, getMasterConfig, getContract]);
 
     return {
         loading,
@@ -588,9 +595,9 @@ export function usePolaris() {
         mintTokens,
         getMasterConfig,
         getContract,
-        authenticated,
-        address: wallet?.address,
-        chainId: wallet?.chainId,
+        authenticated: !!address,
+        address,
+        chainId: ethereum ? (window as any).ethereum?.networkVersion || 0 : 0,
         getAPY,
         updateCreditProfile,
         getExternalNetValue

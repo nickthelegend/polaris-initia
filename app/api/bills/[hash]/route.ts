@@ -35,7 +35,7 @@ export async function GET(
         };
 
         return NextResponse.json(formattedBill);
-    } catch (e: any) {
+    } catch (err1: any) {
         console.error("Convex Bill Lookup Error:", e);
         return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
     }

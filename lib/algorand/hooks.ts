@@ -2,18 +2,17 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { usePrivy } from '@privy-io/react-auth';
+import { useAddress } from '@initia/react-wallet-widget';
 import { PayEaseContracts, ContractStatus } from './contracts';
 
 // Hook for user registration
 export function useUserRegistration() {
-  const { authenticated, user } = usePrivy();
-  const activeAddress = user?.wallet?.address;
+  const activeAddress = useAddress();
   const [isRegistering, setIsRegistering] = useState(false);
   const [registrationStatus, setRegistrationStatus] = useState<'idle' | 'success' | 'error'>('idle');
 
   const registerUser = async () => {
-    if (!authenticated || !activeAddress) return;
+    if (!activeAddress) return;
 
     setIsRegistering(true);
     try {
@@ -38,13 +37,12 @@ export function useUserRegistration() {
 
 // Hook for user credit limit
 export function useUserLimit() {
-  const { authenticated, user } = usePrivy();
-  const activeAddress = user?.wallet?.address;
+  const activeAddress = useAddress();
   const [limit, setLimit] = useState(0);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (authenticated && activeAddress) {
+    if (activeAddress) {
       fetchLimit();
     }
   }, [authenticated, activeAddress]);
@@ -72,13 +70,12 @@ export function useUserLimit() {
 
 // Hook for piggy bank operations
 export function usePiggyBank() {
-  const { authenticated, user } = usePrivy();
-  const activeAddress = user?.wallet?.address;
+  const activeAddress = useAddress();
   const [balance, setBalance] = useState(0);
   const [isDepositing, setIsDepositing] = useState(false);
 
   const addDeposit = async (amount: number) => {
-    if (!authenticated || !activeAddress) return;
+    if (!activeAddress) return;
 
     setIsDepositing(true);
     try {
@@ -102,8 +99,7 @@ export function usePiggyBank() {
 
 // Hook for payment processing
 export function usePayments() {
-  const { authenticated, user } = usePrivy();
-  const activeAddress = user?.wallet?.address;
+  const activeAddress = useAddress();
   const [isProcessing, setIsProcessing] = useState(false);
 
   const processPayment = async (
@@ -111,7 +107,7 @@ export function usePayments() {
     amount: number,
     merchantName: string
   ) => {
-    if (!authenticated || !activeAddress) return;
+    if (!activeAddress) return;
 
     setIsProcessing(true);
     try {
@@ -175,13 +171,12 @@ export function useContractConnection() {
 
 // Hook for user verification
 export function useVerification() {
-  const { authenticated, user } = usePrivy();
-  const activeAddress = user?.wallet?.address;
+  const activeAddress = useAddress();
   const [isVerifying, setIsVerifying] = useState(false);
   const [verifications, setVerifications] = useState<string[]>([]);
 
   const verifyWithProvider = async (providerName: string, proofHash: string) => {
-    if (!authenticated || !activeAddress) return;
+    if (!activeAddress) return;
 
     setIsVerifying(true);
     try {

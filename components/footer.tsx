@@ -3,13 +3,19 @@
 import { Shield } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { usePrivy } from "@privy-io/react-auth"
+import { useAddress } from "@initia/react-wallet-widget"
+import { useState, useEffect } from "react"
 
 export function AppFooter() {
     const pathname = usePathname()
-    const { authenticated } = usePrivy()
+    const address = useAddress()
+    const [mounted, setMounted] = useState(false)
 
-    if (pathname === "/" && !authenticated) return null
+    useEffect(() => {
+        setMounted(true)
+    }, [])
+
+    if (pathname === "/" && (!mounted || !address)) return null
     return (
         <footer className="w-full flex flex-col md:flex-row justify-between items-center py-6 px-6 md:px-12 border-t border-white/5 gap-6 opacity-40 font-mono">
             <div className="flex items-center gap-8">

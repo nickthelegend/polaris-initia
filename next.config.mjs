@@ -6,6 +6,7 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
+  serverExternalPackages: ['@initia/react-wallet-widget', '@initia/wallet-widget'],
 
   images: {
     unoptimized: true,
@@ -26,8 +27,10 @@ const nextConfig = {
         protocol: 'https',
         hostname: 'www.adobe.com',
       },
-      { protocol: 'https', 
-        hostname: 'upload.wikimedia.org' },
+      {
+        protocol: 'https',
+        hostname: 'upload.wikimedia.org'
+      },
     ],
   },
 }

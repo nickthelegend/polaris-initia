@@ -2,30 +2,10 @@
 
 import { ReactNode } from "react";
 import { ConvexReactClient } from "convex/react";
-import { ConvexProviderWithAuth, ConvexProvider } from "convex/react";
-import { usePrivy } from "@privy-io/react-auth";
+import { ConvexProvider } from "convex/react";
 
 const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL;
 const convex = convexUrl ? new ConvexReactClient(convexUrl) : null;
-
-// Helper to provide OAuth/JWT integration with Privy
-function usePrivyAuth() {
-    const { authenticated, getAccessToken } = usePrivy();
-
-    return {
-        isLoading: !authenticated,
-        isAuthenticated: authenticated,
-        fetchAccessToken: async ({ forceRefreshToken }: { forceRefreshToken: boolean }) => {
-            try {
-                const token = await getAccessToken();
-                return token;
-            } catch (e) {
-                console.error("Failed to fetch access token", e);
-                return null;
-            }
-        },
-    };
-}
 
 export function ConvexClientProvider({ children }: { children: ReactNode }) {
     if (!convex) {
@@ -44,8 +24,8 @@ export function ConvexClientProvider({ children }: { children: ReactNode }) {
         );
     }
     return (
-        <ConvexProviderWithAuth client={convex} useAuth={usePrivyAuth}>
+        <ConvexProvider client={convex}>
             {children}
-        </ConvexProviderWithAuth>
+        </ConvexProvider>
     );
 }

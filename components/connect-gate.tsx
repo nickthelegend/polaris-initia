@@ -2,12 +2,19 @@
 
 import type React from "react"
 import { ConnectWalletButton } from "@/components/wallet/connect-wallet-button"
-import { usePrivy } from "@privy-io/react-auth"
+import { useAddress, useWallet } from "@initia/react-wallet-widget"
+import { useEffect, useState } from "react"
 
 export function ConnectGate({ children }: { children: React.ReactNode }) {
-  const { authenticated, ready } = usePrivy()
+  const address = useAddress()
+  const { isLoading } = useWallet()
+  const [mounted, setMounted] = useState(false)
 
-  if (!ready) {
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  if (!mounted || isLoading) {
     return (
       <div className="min-h-[70dvh] flex flex-col items-center justify-center text-center">
         <div className="flex flex-col items-center gap-4">
@@ -18,7 +25,7 @@ export function ConnectGate({ children }: { children: React.ReactNode }) {
     )
   }
 
-  if (!authenticated) {
+  if (!address) {
     return (
       <div className="min-h-[70dvh] flex flex-col items-center justify-center text-center">
         <div className="glass-card rounded-lg border border-white/10 p-8 w-full max-w-sm flex flex-col items-center shadow-2xl">

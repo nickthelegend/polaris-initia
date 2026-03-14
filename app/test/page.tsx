@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { usePolaris } from "@/hooks/use-polaris"
-import { usePrivy, useWallets } from "@privy-io/react-auth"
+import { useWallet } from "@initia/react-wallet-widget"
 import { Zap, ShieldCheck, Info, Loader2, AlertTriangle, CheckCircle2, FlaskConical } from "lucide-react"
 import { toast } from "react-toastify"
 import { ethers } from "ethers"
@@ -21,9 +21,7 @@ export default function DebugBNPLPage() {
         loading: polarisLoading
     } = usePolaris()
 
-    const { login } = usePrivy()
-    const { wallets } = useWallets()
-    const wallet = wallets[0]
+    const { onboard, ethereum } = useWallet()
 
     const [score, setScore] = useState<string>("...")
     const [limit, setLimit] = useState<string>("...")
@@ -51,7 +49,7 @@ export default function DebugBNPLPage() {
             const lp = await getLPBalance(config.USDC)
 
             // Fetch debt directly for debug
-            const provider = new ethers.BrowserProvider(await (wallet as any).getEthereumProvider())
+            const provider = new ethers.BrowserProvider(ethereum as any)
             const loanEngine = new ethers.Contract(config.LOAN_ENGINE, ABIS.LoanEngine, provider)
             const activeDebtRaw = await loanEngine.userActiveDebt(address)
             const activeDebtVal = ethers.formatUnits(activeDebtRaw, 18)
@@ -62,8 +60,8 @@ export default function DebugBNPLPage() {
             setCollateral(c)
             setUsdcLP(lp)
             addLog(`Stats updated: Score=${s}, Available=${l} USDC, Debt=${activeDebtVal} USDC`)
-        } catch (e: any) {
-            addLog(`Refresh Error: ${e.message}`)
+        } catch (err1: any) {
+            addLog(`Refresh Error: ${err3.message}`)
         }
     }
 
@@ -106,9 +104,9 @@ export default function DebugBNPLPage() {
             toast.success("BNPL Authorized on Hub!")
 
             setTimeout(refreshData, 2000) // Wait for block
-        } catch (e: any) {
-            let reason = e.message
-            if (e.reason) reason = e.reason
+        } catch (err2: any) {
+            let reason = err3.message
+            if (err3.reason) reason = err3.reason
             addLog(`❌ BNPL Failed: ${reason}`)
             toast.error(`BNPL Error: ${reason}`)
         } finally {
@@ -123,7 +121,7 @@ export default function DebugBNPLPage() {
             const usdcAddress = config.USDC
 
             addLog("1. Minting 1000 Mock USDC on Hub...")
-            const provider = new ethers.BrowserProvider(await (wallet as any).getEthereumProvider())
+            const provider = new ethers.BrowserProvider(ethereum as any)
             const signer = await provider.getSigner()
             const usdc = new ethers.Contract(usdcAddress, ABIS.MockERC20, signer)
 
@@ -136,8 +134,8 @@ export default function DebugBNPLPage() {
             addLog("Note: To get real credit limit, you must Bridge liquidity via the Bridges page.")
             toast.info("Bridge liquidity from Sepolia to get a credit limit!")
 
-        } catch (e: any) {
-            addLog(`Seed Error: ${e.message}`)
+        } catch (err3: any) {
+            addLog(`Seed Error: ${err3.message}`)
         }
     }
 
@@ -155,7 +153,7 @@ export default function DebugBNPLPage() {
                             <span className="text-[10px] font-bold text-teal-400">{address?.slice(0, 10)}...</span>
                         </div>
                     ) : (
-                        <button onClick={login} className="bg-white text-black px-6 py-2 font-bold uppercase text-xs">Connect Wallet</button>
+                        <button onClick={onboard} className="bg-white text-black px-6 py-2 font-bold uppercase text-xs rounded hover:bg-white/80 transition-all">Connect Wallet</button>
                     )}
                 </header>
 

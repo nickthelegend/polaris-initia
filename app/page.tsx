@@ -13,14 +13,18 @@ import {
 } from "lucide-react"
 
 import { LandingPage } from "@/components/landing-page"
-import { usePrivy } from "@privy-io/react-auth"
+import { useAddress } from "@initia/react-wallet-widget"
 import { usePolaris } from "@/hooks/use-polaris"
 import { useState, useEffect } from "react"
 import { formatDistanceToNow } from "date-fns"
 
 export default function Page() {
-  const { authenticated, user } = usePrivy()
-  const address = user?.wallet?.address
+  const address = useAddress()
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   const { getCreditLimit, getLoans, loading: polarisLoading } = usePolaris()
   const transactions = useQuery(api.merchants.listTransactions, { userAddress: address }) ?? []
@@ -35,7 +39,7 @@ export default function Page() {
   })
 
   useEffect(() => {
-    if (authenticated) {
+    if (!!address) {
       const updateStats = async () => {
         try {
           const limit = await getCreditLimit()
@@ -68,15 +72,19 @@ export default function Page() {
             nextDue: earliestNextDue,
             minDue: minDue.toFixed(2)
           })
-        } catch (e) {
+        } catch (err1: any) {
           console.error("Failed to update terminal stats:", e)
         }
       }
       updateStats()
     }
-  }, [authenticated, address, getCreditLimit, getLoans, transactions])
+  }, [address, getCreditLimit, getLoans, transactions])
 
-  if (!authenticated) {
+  if (!mounted) {
+    return null
+  }
+
+  if (!address) {
     return <LandingPage />
   }
 
